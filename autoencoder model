@@ -1,0 +1,185 @@
+import pandas as pd
+import numpy as np
+
+base_path = r"C:\Users\ANSHIKA\Downloads\Fault\Fault"
+
+train_normal = pd.read_csv(base_path + r"\TEP_FaultFree_Training.csv")
+test_normal  = pd.read_csv(base_path + r"\TEP_FaultFree_Testing.csv")
+
+test_fault = pd.read_csv(
+    base_path + r"\TEP_Faulty_Testing.csv",
+    engine="python",
+    on_bad_lines="skip",
+    nrows=50000  
+)
+
+print("train_normal:", train_normal.shape)
+print("test_normal:", test_normal.shape)
+print("test_fault:", test_fault.shape)
+
+print("\nColumns:")
+print(train_normal.columns.tolist())
+
+drop_cols = ["faultNumber", "simulationRun", "sample", "time", "Time", "Unnamed: 0"]
+
+train_df = train_normal.drop(columns=drop_cols, errors="ignore")
+test_normal_df = test_normal.drop(columns=drop_cols, errors="ignore")
+test_fault_df = test_fault.drop(columns=drop_cols, errors="ignore")
+
+print("\nAfter dropping extra columns:")
+print("train_df:", train_df.shape)
+print("test_normal_df:", test_normal_df.shape)
+print("test_fault_df:", test_fault_df.shape)
+
+test_df = pd.concat([test_normal_df, test_fault_df], axis=0).reset_index(drop=True)
+
+y_test = np.concatenate([
+    np.zeros(len(test_normal_df)),
+    np.ones(len(test_fault_df))
+])
+
+train_data = train_df.values.astype(np.float32)
+test_data = test_df.values.astype(np.float32)
+
+mean = train_data.mean(axis=0)
+std = train_data.std(axis=0)
+std[std == 0] = 1.0
+
+train_data = (train_data - mean) / std
+test_data = (test_data - mean) / std
+
+
+train_data = train_data[:50000]
+
+test_normal_small = test_normal_df.values.astype(np.float32)[:25000]
+test_fault_small = test_fault_df.values.astype(np.float32)[:25000]
+
+# scale using training mean/std
+test_normal_small = (test_normal_small - mean) / std
+test_fault_small = (test_fault_small - mean) / std
+
+test_data = np.concatenate([test_normal_small, test_fault_small], axis=0)
+y_test = np.concatenate([
+    np.zeros(len(test_normal_small)),
+    np.ones(len(test_fault_small))
+])
+
+print("Balanced test_data shape:", test_data.shape)
+print("Balanced y_test shape:", y_test.shape)
+print("Normal test samples:", (y_test == 0).sum())
+print("Faulty test samples:", (y_test == 1).sum())
+import torch
+import torch.nn as nn
+from torch.utils.data import TensorDataset, DataLoader
+
+# Convert numpy to tensors
+train_tensor = torch.tensor(train_data, dtype=torch.float32)
+test_tensor = torch.tensor(test_data, dtype=torch.float32)
+
+print("train_tensor shape:", train_tensor.shape)
+print("test_tensor shape:", test_tensor.shape)
+
+# DataLoader
+batch_size = 128
+train_dataset = TensorDataset(train_tensor)
+train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+
+for batch in train_loader:
+    x = batch[0]
+    print("One batch shape:", x.shape)
+    break
+
+# Autoencoder model
+class Autoencoder(nn.Module):
+    def _init_(self, input_dim=52):
+        super()._init_()
+
+        self.encoder = nn.Sequential(
+            nn.Linear(input_dim, 32),
+            nn.ReLU(),
+            nn.Linear(32, 16),
+            nn.ReLU(),
+            nn.Linear(16, 8)
+        )
+
+        self.decoder = nn.Sequential(
+            nn.Linear(8, 16),
+            nn.ReLU(),
+            nn.Linear(16, 32),
+            nn.ReLU(),
+            nn.Linear(32, input_dim)
+        )
+
+    def forward(self, x):
+        latent = self.encoder(x)
+        reconstructed = self.decoder(latent)
+        return reconstructed
+
+model = Autoencoder(input_dim=52)
+
+# Shape test
+dummy = torch.randn(4, 52)
+out = model(dummy)
+
+print("Input shape:", dummy.shape)
+print("Output shape:", out.shape)
+
+# Loss and optimizer
+criterion = nn.MSELoss()
+optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+
+# Training
+num_epochs = 10
+
+for epoch in range(num_epochs):
+    model.train()
+    epoch_loss = 0.0
+
+    for batch in train_loader:
+        x = batch[0]
+
+        optimizer.zero_grad()
+        reconstructed = model(x)
+        loss = criterion(reconstructed, x)
+        loss.backward()
+        optimizer.step()
+
+        epoch_loss += loss.item()
+
+    avg_loss = epoch_loss / len(train_loader)
+    print(f"Epoch {epoch+1}/{num_epochs}, Loss: {avg_loss:.6f}")
+
+# Reconstruction errors
+model.eval()
+with torch.no_grad():
+    train_reconstructed = model(train_tensor)
+    train_error = torch.mean((train_reconstructed - train_tensor) ** 2, dim=1)
+
+    test_reconstructed = model(test_tensor)
+    test_error = torch.mean((test_reconstructed - test_tensor) ** 2, dim=1)
+
+threshold = train_error.mean() + 3 * train_error.std()
+predictions = (test_error > threshold).int()
+
+print("Threshold:", threshold.item())
+print("Predictions shape:", predictions.shape)
+print("First 20 predictions:", predictions[:20])
+pred_np = predictions.cpu().numpy()
+test_error_np = test_error.cpu().numpy()
+
+print("\nLast 20 predictions:", predictions[-20:])
+print("Predicted anomalies:", pred_np.sum())
+print("Actual anomalies:", y_test.sum())
+
+accuracy = (pred_np == y_test).mean()
+print("Accuracy:", accuracy)
+
+normal_pred_rate = pred_np[y_test == 0].mean()
+fault_pred_rate = pred_np[y_test == 1].mean()
+
+print("Fraction predicted anomalous on normal data:", normal_pred_rate)
+print("Fraction predicted anomalous on faulty data:", fault_pred_rate)
+
+print("Mean train error:", train_error.mean().item())
+print("Mean normal test error:", test_error_np[y_test == 0].mean())
+print("Mean faulty test error:", test_error_np[y_test == 1].mean())

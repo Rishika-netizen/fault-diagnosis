@@ -1,0 +1,45 @@
+train_normal: (250000, 55)
+test_normal: (480000, 55)
+test_fault: (50000, 55)
+
+Columns:
+['faultNumber', 'simulationRun', 'sample', 'xmeas_1', 'xmeas_2', 'xmeas_3', 'xmeas_4', 'xmeas_5', 'xmeas_6', 'xmeas_7', 'xmeas_8', 'xmeas_9', 'xmeas_10', 'xmeas_11', 'xmeas_12', 'xmeas_13', 'xmeas_14', 'xmeas_15', 'xmeas_16', 'xmeas_17', 'xmeas_18', 'xmeas_19', 'xmeas_20', 'xmeas_21', 'xmeas_22', 'xmeas_23', 'xmeas_24', 'xmeas_25', 'xmeas_26', 'xmeas_27', 'xmeas_28', 'xmeas_29', 'xmeas_30', 'xmeas_31', 'xmeas_32', 'xmeas_33', 'xmeas_34', 'xmeas_35', 'xmeas_36', 'xmeas_37', 'xmeas_38', 'xmeas_39', 'xmeas_40', 'xmeas_41', 'xmv_1', 'xmv_2', 'xmv_3', 'xmv_4', 'xmv_5', 'xmv_6', 'xmv_7', 'xmv_8', 'xmv_9', 'xmv_10', 'xmv_11']
+
+After dropping extra columns:
+train_df: (250000, 52)
+test_normal_df: (480000, 52)
+test_fault_df: (50000, 52)
+Balanced test_data shape: (50000, 52)
+Balanced y_test shape: (50000,)
+Normal test samples: 25000
+Faulty test samples: 25000
+train_tensor shape: torch.Size([50000, 52])
+test_tensor shape: torch.Size([50000, 52])
+One batch shape: torch.Size([128, 52])
+Input shape: torch.Size([4, 52])
+Output shape: torch.Size([4, 52])
+Epoch 1/10, Loss: 0.754754
+Epoch 2/10, Loss: 0.596676
+Epoch 3/10, Loss: 0.555161
+Epoch 4/10, Loss: 0.532861
+Epoch 5/10, Loss: 0.527109
+Epoch 6/10, Loss: 0.526033
+Epoch 7/10, Loss: 0.525586
+Epoch 8/10, Loss: 0.525390
+Epoch 9/10, Loss: 0.525180
+Epoch 10/10, Loss: 0.525161
+Threshold: 0.9294609427452087
+Predictions shape: torch.Size([50000])
+First 20 predictions: tensor([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+       dtype=torch.int32)
+
+Last 20 predictions: tensor([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+       dtype=torch.int32)
+Predicted anomalies: 13138
+Actual anomalies: 25000.0
+Accuracy: 0.75624
+Fraction predicted anomalous on normal data: 0.00652
+Fraction predicted anomalous on faulty data: 0.519
+Mean train error: 0.5250038504600525
+Mean normal test error: 0.525933
+Mean faulty test error: 34.898647
